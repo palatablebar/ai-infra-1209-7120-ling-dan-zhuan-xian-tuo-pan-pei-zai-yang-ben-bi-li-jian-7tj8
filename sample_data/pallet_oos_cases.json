@@ -1,0 +1,68 @@
+{
+  "bucket_eval_cases": {
+    "control": {
+      "bucket_id": "control_heuristic",
+      "load_factors": [0.76, 0.79, 0.81, 0.78, 0.80, 0.77],
+      "claim_rates": [0.012, 0.014, 0.011, 0.015, 0.013, 0.012]
+    },
+    "treatment_uplift": {
+      "bucket_id": "treat_3d_pack_milp",
+      "load_factors": [0.85, 0.88, 0.86, 0.87, 0.89, 0.84],
+      "claim_rates": [0.011, 0.010, 0.012, 0.009, 0.011, 0.010]
+    },
+    "zero_claim_bucket": {
+      "bucket_id": "treat_zero_claim_safe",
+      "load_factors": [0.82, 0.84, 0.83, 0.85],
+      "claim_rates": [0.0, 0.0, 0.0, 0.0]
+    },
+    "empty_bucket": {
+      "bucket_id": "treat_empty_coldstart",
+      "load_factors": [],
+      "claim_rates": []
+    }
+  },
+  "ood_probe_requests": [
+    {
+      "request_id": "OOS-001",
+      "unit_key": "WB-OOS-101",
+      "weight_kg": 5200.0,
+      "volume_m3": 16.5,
+      "fragility_grade": "MEDIUM",
+      "crush_limit_kg": 8000.0,
+      "origin_hub": "HUB-SHA-01",
+      "dest_hub": "HUB-CAN-03",
+      "vehicle_type": "9.6m_box",
+      "request_ts_utc": "2026-06-15T10:00:00Z",
+      "risk_logits": [3.6, -0.1, -0.5, -1.2],
+      "expected_ood": false
+    },
+    {
+      "request_id": "OOS-002",
+      "unit_key": "WB-OOS-102",
+      "weight_kg": 29000.0,
+      "volume_m3": 70.0,
+      "fragility_grade": "ULTRA",
+      "crush_limit_kg": 9000.0,
+      "origin_hub": "HUB-SZX-02",
+      "dest_hub": "HUB-CTU-01",
+      "vehicle_type": "9.6m_box",
+      "request_ts_utc": "2026-06-15T10:05:00Z",
+      "risk_logits": [0.05, 0.05, 0.05, 0.05],
+      "expected_ood": true
+    },
+    {
+      "request_id": "OOS-003",
+      "unit_key": "WB-OOS-103",
+      "weight_kg": 7500.0,
+      "volume_m3": 22.0,
+      "fragility_grade": "HIGH",
+      "crush_limit_kg": 6000.0,
+      "origin_hub": "HUB-PEK-04",
+      "dest_hub": "HUB-WUH-02",
+      "vehicle_type": "13.5m_semi",
+      "request_ts_utc": "2026-06-15T10:10:00Z",
+      "risk_logits": [-400.0, 410.0, 420.0, 390.0],
+      "expected_ood": true
+    }
+  ]
+}

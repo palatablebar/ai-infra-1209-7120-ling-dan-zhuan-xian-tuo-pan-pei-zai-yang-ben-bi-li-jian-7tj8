@@ -1,0 +1,16 @@
+services:
+  pallet-load-ab:
+    build: .
+    container_name: pallet-load-ab-7120
+    ports:
+      - "19620:8000"
+    environment:
+      PYTHONPATH: /app/src
+      PALLET_AB_DB: /app/data/pallet_load_ab.sqlite3
+      PALLET_AB_POLICY: /app/configs/pallet_ab_policy.json
+      PALLET_AB_SEED: /app/configs/exp_layer_seed.json
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3

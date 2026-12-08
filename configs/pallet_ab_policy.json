@@ -1,0 +1,38 @@
+{
+  "policy_id": "ltl-pallet-ab-guardrail-v1",
+  "temperature": 1.35,
+  "free_energy_threshold": -2.4,
+  "srm_alpha": 0.001,
+  "claim_rate_warn": 0.018,
+  "claim_rate_trip": 0.028,
+  "crush_rate_warn": 0.022,
+  "crush_rate_trip": 0.035,
+  "z_score_trip": 3.0,
+  "variance_eps": 1e-9,
+  "max_load_ratio_envelope": 1.05,
+  "max_volume_ratio_envelope": 1.02,
+  "min_crush_margin_ratio": 0.85,
+  "vehicle_specs": {
+    "9.6m_box": {
+      "inner_length_cm": 960,
+      "inner_width_cm": 235,
+      "inner_height_cm": 240,
+      "max_payload_kg": 18000.0,
+      "volume_m3": 54.144
+    },
+    "13.5m_semi": {
+      "inner_length_cm": 1350,
+      "inner_width_cm": 240,
+      "inner_height_cm": 250,
+      "max_payload_kg": 32000.0,
+      "volume_m3": 81.0
+    },
+    "17.5m_flat": {
+      "inner_length_cm": 1750,
+      "inner_width_cm": 280,
+      "inner_height_cm": 260,
+      "max_payload_kg": 35000.0,
+      "volume_m3": 127.4
+    }
+  }
+}

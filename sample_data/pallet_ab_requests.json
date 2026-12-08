@@ -1,0 +1,82 @@
+{
+  "requests": [
+    {
+      "request_id": "REQ-LTL-20261206-001",
+      "unit_key": "WB-SH-GZ-88401",
+      "weight_kg": 4200.0,
+      "volume_m3": 14.8,
+      "fragility_grade": "MEDIUM",
+      "crush_limit_kg": 6500.0,
+      "origin_hub": "HUB-SHA-01",
+      "dest_hub": "HUB-CAN-03",
+      "vehicle_type": "9.6m_box",
+      "request_ts_utc": "2026-06-15T08:30:00Z",
+      "risk_logits": [3.2, 0.4, -0.8, -1.5]
+    },
+    {
+      "request_id": "REQ-LTL-20261206-002",
+      "unit_key": "WB-SZ-CD-88402",
+      "weight_kg": 11500.0,
+      "volume_m3": 36.2,
+      "fragility_grade": "LOW",
+      "crush_limit_kg": 16000.0,
+      "origin_hub": "HUB-SZX-02",
+      "dest_hub": "HUB-CTU-01",
+      "vehicle_type": "13.5m_semi",
+      "request_ts_utc": "2026-06-15T16:30:00+08:00",
+      "risk_logits": [4.1, -0.3, -1.1, -2.0]
+    },
+    {
+      "request_id": "REQ-LTL-20261206-003",
+      "unit_key": "WB-BJ-WH-88403",
+      "weight_kg": 2850.0,
+      "volume_m3": 19.4,
+      "fragility_grade": "HIGH",
+      "crush_limit_kg": 3800.0,
+      "origin_hub": "HUB-PEK-04",
+      "dest_hub": "HUB-WUH-02",
+      "vehicle_type": "9.6m_box",
+      "request_ts_utc": "2026-06-15T09:15:00Z",
+      "risk_logits": [2.7, 0.8, 0.1, -0.9]
+    },
+    {
+      "request_id": "REQ-LTL-20261206-004",
+      "unit_key": "WB-HZ-XA-88404",
+      "weight_kg": 18200.0,
+      "volume_m3": 58.0,
+      "fragility_grade": "MEDIUM",
+      "crush_limit_kg": 22000.0,
+      "origin_hub": "HUB-HGH-01",
+      "dest_hub": "HUB-XIY-01",
+      "vehicle_type": "17.5m_flat",
+      "request_ts_utc": "2026-06-15T10:00:00Z",
+      "risk_logits": [3.5, 0.1, -0.4, -1.2]
+    },
+    {
+      "request_id": "REQ-LTL-20261206-005",
+      "unit_key": "WB-NJ-CQ-88405",
+      "weight_kg": 6100.0,
+      "volume_m3": 24.0,
+      "fragility_grade": "ULTRA",
+      "crush_limit_kg": 7200.0,
+      "origin_hub": "HUB-NKG-02",
+      "dest_hub": "HUB-CKG-01",
+      "vehicle_type": "13.5m_semi",
+      "request_ts_utc": "2026-06-15T11:20:00Z",
+      "risk_logits": [2.1, 1.2, 0.5, -0.4]
+    },
+    {
+      "request_id": "REQ-LTL-20261206-006",
+      "unit_key": "WB-TJ-SY-88406",
+      "weight_kg": 9400.0,
+      "volume_m3": 31.5,
+      "fragility_grade": "LOW",
+      "crush_limit_kg": 14000.0,
+      "origin_hub": "HUB-TSN-01",
+      "dest_hub": "HUB-SHE-01",
+      "vehicle_type": "13.5m_semi",
+      "request_ts_utc": "2026-06-15T12:05:00Z",
+      "risk_logits": [3.8, -0.2, -0.9, -1.7]
+    }
+  ]
+}

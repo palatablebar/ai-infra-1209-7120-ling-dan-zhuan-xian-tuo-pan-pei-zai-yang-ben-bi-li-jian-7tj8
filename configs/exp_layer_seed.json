@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "reason": "initial-ltl-orthogonal-matrix",
+  "layers": [
+    {
+      "layer_id": "layer_stack_algo",
+      "layer_salt": "ltl_stack_v1_salt_9381",
+      "mutex_domain": "mutex_heavy_cargo_zone",
+      "experiments": [
+        {
+          "exp_id": "exp_stack_baseline",
+          "layer_id": "layer_stack_algo",
+          "mutex_domain": "mutex_heavy_cargo_zone",
+          "priority_rank": 100,
+          "start_utc": "2026-01-01T00:00:00Z",
+          "end_utc": "2027-01-01T00:00:00Z",
+          "status": "ACTIVE",
+          "variants": [
+            {"variant_id": "control_heuristic", "weight": 0.50},
+            {"variant_id": "treat_3d_pack_milp", "weight": 0.30},
+            {"variant_id": "treat_layer_dp_v2", "weight": 0.20}
+          ]
+        }
+      ]
+    },
+    {
+      "layer_id": "layer_brace_policy",
+      "layer_salt": "ltl_brace_v1_salt_4412",
+      "mutex_domain": null,
+      "experiments": [
+        {
+          "exp_id": "exp_fragile_dunnage",
+          "layer_id": "layer_brace_policy",
+          "mutex_domain": null,
+          "priority_rank": 80,
+          "start_utc": "2026-01-01T00:00:00Z",
+          "end_utc": "2027-01-01T00:00:00Z",
+          "status": "ACTIVE",
+          "variants": [
+            {"variant_id": "brace_standard", "weight": 0.60},
+            {"variant_id": "brace_airbag_reinforced", "weight": 0.40}
+          ]
+        }
+      ]
+    },
+    {
+      "layer_id": "layer_route_consolidation",
+      "layer_salt": "ltl_route_v1_salt_7729",
+      "mutex_domain": null,
+      "experiments": [
+        {
+          "exp_id": "exp_hub_direct_mix",
+          "layer_id": "layer_route_consolidation",
+          "mutex_domain": null,
+          "priority_rank": 60,
+          "start_utc": "2026-01-01T00:00:00Z",
+          "end_utc": "2027-01-01T00:00:00Z",
+          "status": "ACTIVE",
+          "variants": [
+            {"variant_id": "route_hub_relay", "weight": 0.3333},
+            {"variant_id": "route_direct_merge", "weight": 0.3333},
+            {"variant_id": "route_dynamic_cut", "weight": 0.3334}
+          ]
+        }
+      ]
+    }
+  ]
+}

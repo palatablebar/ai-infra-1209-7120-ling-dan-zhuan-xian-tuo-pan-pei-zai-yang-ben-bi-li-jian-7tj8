@@ -1,0 +1,15 @@
+[build-system]
+requires = []
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pallet-load-ab"
+version = "0.1.0"
+description = "LTL pallet load recommendation orthogonal A/B routing and cargo damage claim rate circuit breaker"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
