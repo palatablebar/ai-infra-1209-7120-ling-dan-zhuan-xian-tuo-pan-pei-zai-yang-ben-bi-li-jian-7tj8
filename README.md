@@ -13,6 +13,7 @@
 - `freight_uplift_eval`：评估各分流桶的车厢装载率提升（Uplift）、95% 置信区间与货损指标，显式区分空样本桶与零理赔桶。
 - `pallet_exp_registry`：基于 SQLite WAL `BEGIN IMMEDIATE` 事务乐观锁管理实验版本发布、熔断与回切，更新 `config_hash` 并广播失效下游三模块缓存。
 - `ltl_ab_ledger`：SHA-256 哈希链审计台账，绑定 `config_hash` 缓存，支持整链完整性核验与 `fsync + os.replace` 原子 JSON 导出。
+- `claim_receipt_guard`：专线理赔回执护栏。以 `claim_id` 为幂等键做并发重传/重启补送 exactly-once 入账（SQLite `UNIQUE` 索引 + 进程锁 + 持久化链头），首条有效回执同事务写入哈希链与增量桶统计并立即参与 SRM 失衡判定；裁决携带序列区间、链头哈希与统计指纹等凭证。内置自适应验账策略（`CONFIRMED` 内联核验 / `PROVISIONAL` 暂发判定 / `SUSPENDED` 暂停采信），流式全链核验精确定位被篡改序列并按证据交集污染历史与新裁决，受污染裁决 `trip_allowed=False` 且无法触发熔断，互不相交的干净作用域仍可正常熔断。热路径 O(1)、链扫描分批流式，台账十倍时 p99 尾延迟与峰值内存实测均不超过 2 倍（`cli receipt-bench`）。
 - `pallet_oos_probe`：离线校验多组正交分流批不变性、OOD 拒判率及空桶/零理赔桶安全评估。
 
 ## 快速运行
@@ -31,7 +32,12 @@ PYTHONPATH=src python3 -m pallet_load_ab.cli degraded
 PYTHONPATH=src python3 -m pallet_load_ab.cli assign --input sample_data/pallet_ab_requests.json
 PYTHONPATH=src python3 -m pallet_load_ab.cli breaker --input sample_data/claim_guardrail_dirty.json
 PYTHONPATH=src python3 -m pallet_load_ab.cli eval --input sample_data/pallet_oos_cases.json --mode probe
+PYTHONPATH=src python3 -m pallet_load_ab.cli receipts --input sample_data/claim_receipts.json
+PYTHONPATH=src python3 -m pallet_load_ab.cli receipt-demo
+PYTHONPATH=src python3 -m pallet_load_ab.cli receipt-bench
 ```
+
+`receipts` 读取的样例包含 60 条与 5000/3000/2000 基点精确匹配的有效回执及 6 条重传，输出 `accepted=60 / duplicates=6 / rejected=0` 与 `BALANCED CONFIRMED` 凭证化裁决；`receipt-demo` 串联幂等、失衡、篡改定位、污染裁决禁止熔断、干净作用域恢复熔断、暂发/暂停策略与重启补送全链路（16 项断言）。
 
 ### 启动 HTTP JSON API（容器端口 8000 / 宿主机映射 19620）
 
@@ -44,6 +50,8 @@ PYTHONPATH=src python3 -m pallet_load_ab.server --host 0.0.0.0 --port 8000
 - `POST /api/ab/assign`、`POST /api/ab/guardrail`、`POST /api/ab/trip`
 - `GET /api/exp/state`、`POST /api/exp/publish`、`POST /api/exp/rollback`
 - `POST /api/eval/uplift`、`GET /api/ledger/chain`
+- `POST /api/ab/receipts/ingest`、`POST /api/ab/receipts/adjudicate`、`POST /api/ab/receipts`
+- `GET /api/ledger/receipt-chain`、`POST /api/ledger/receipt-verify`
 
 ### Docker Compose 启动
 

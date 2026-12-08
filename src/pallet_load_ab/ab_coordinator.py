@@ -7,6 +7,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+from pallet_load_ab.claim_receipt_guard.contracts import VerificationPolicy
+from pallet_load_ab.claim_receipt_guard.service import ClaimReceiptGuardService
 from pallet_load_ab.damage_breaker_gate.contracts import BreakerPolicy, InvalidBreakerInputError
 from pallet_load_ab.damage_breaker_gate.service import DamageBreakerGateService
 from pallet_load_ab.freight_uplift_eval.service import FreightUpliftEvalService
@@ -76,6 +78,14 @@ class PalletLoadABCoordinator:
             matrix=self.matrix,
             breaker=self.breaker_gate,
             uplift_eval=self.uplift_eval,
+        )
+        receipt_policy = VerificationPolicy.from_dict(policy_data.get("receipt_guard"))
+        self.receipt_guard = ClaimReceiptGuardService(
+            db_path=resolved_db,
+            policy=receipt_policy,
+            srm_monitor=self.srm_monitor,
+            breaker_gate=self.breaker_gate,
+            registry=self.registry,
         )
 
     def get_state(self) -> dict[str, Any]:
@@ -251,6 +261,18 @@ class PalletLoadABCoordinator:
             )
             auto_trip_receipt = receipt.to_dict()
 
+        receipt_guardrail = None
+        if payload.get("claim_receipts") is not None or payload.get("receipt_guard") is not None:
+            receipt_payload = dict(payload.get("receipt_guard") or {})
+            receipt_payload.setdefault(
+                "receipts",
+                payload.get("claim_receipts")
+                if payload.get("claim_receipts") is not None
+                else payload.get("receipts"),
+            )
+            receipt_payload.setdefault("auto_trip", bool(payload.get("auto_trip", False)))
+            receipt_guardrail = self.evaluate_receipt_guardrail(receipt_payload)
+
         return {
             "version": state.version,
             "config_hash": state.config_hash,
@@ -260,6 +282,7 @@ class PalletLoadABCoordinator:
             "breaker_decision": decision.to_dict(),
             "ood_checks": ood_checks,
             "auto_trip_receipt": auto_trip_receipt,
+            "receipt_guardrail": receipt_guardrail,
         }
 
     def trip_breaker(self, payload: dict[str, Any]) -> dict[str, Any]:
@@ -343,6 +366,114 @@ class PalletLoadABCoordinator:
             "summary": summary.to_dict(),
             "entries": [e.to_dict() for e in entries],
             "exported_path": exported,
+        }
+
+    # ------------------------------------------------- claim receipt guardrail
+
+    @staticmethod
+    def _receipt_document(payload: dict[str, Any]) -> Any:
+        """Extract the receipt document from a guardrail request payload."""
+        if "receipts" in payload:
+            return payload["receipts"]
+        if "claims" in payload:
+            return payload["claims"]
+        return payload
+
+    def ingest_claim_receipts(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Validate and exactly-once ingest dedicated-line claim receipts."""
+        if not isinstance(payload, dict):
+            raise ValueError("receipt payload must be a JSON object")
+        document = self._receipt_document(payload)
+        batch = self.receipt_guard.ingest_document(document)
+        return {
+            "ingest": batch.to_dict(),
+            "admission": self.receipt_guard.admission_snapshot(),
+        }
+
+    def verify_receipt_chain(self) -> dict[str, Any]:
+        """Stream-verify the receipt hash chain and propagate tamper taint to verdicts."""
+        result = self.receipt_guard.verify_chain()
+        return result.to_dict()
+
+    def get_receipt_chain(self, limit: int | None = None, verify: bool = False) -> dict[str, Any]:
+        """Return receipt chain entries plus operational snapshot (verify on demand)."""
+        chain_verification = None
+        if verify:
+            chain_verification = self.receipt_guard.verify_chain().to_dict()
+        else:
+            chain_verification = self.receipt_guard.last_chain_verification()
+        return {
+            "entries": self.receipt_guard.list_receipt_entries(limit=limit),
+            "verification": chain_verification,
+            "snapshot": self.receipt_guard.stats_snapshot(),
+        }
+
+    def adjudicate_claim_receipts(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Adjudicate the current receipt ledger without ingesting new receipts."""
+        if not isinstance(payload, dict):
+            raise ValueError("adjudication payload must be a JSON object")
+        if payload.get("verify_first"):
+            self.receipt_guard.verify_chain()
+        verdict = self.receipt_guard.adjudicate(
+            scope=str(payload.get("scope", "ALL")),
+            expected_bps=payload.get("expected_bps"),
+            alpha=payload.get("alpha"),
+            min_samples=payload.get("min_samples"),
+            mode=str(payload.get("mode", "auto")),
+        )
+        return {
+            "verdict": verdict.to_dict(),
+            "admission": self.receipt_guard.admission_snapshot(),
+        }
+
+    def evaluate_receipt_guardrail(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Full receipt pipeline: ingest (optional) -> verify -> evidenced verdict -> breaker gating."""
+        if not isinstance(payload, dict):
+            raise ValueError("receipt guardrail payload must be a JSON object")
+
+        ingest_out = None
+        has_receipts = (
+            isinstance(payload.get("receipts"), list)
+            or isinstance(payload.get("claims"), list)
+            or "claim_id" in payload
+            or "claim_no" in payload
+        )
+        if has_receipts:
+            batch = self.receipt_guard.ingest_document(self._receipt_document(payload))
+            ingest_out = batch.to_dict()
+
+        chain_out = None
+        if payload.get("verify_first"):
+            chain_out = self.receipt_guard.verify_chain().to_dict()
+
+        verdict = self.receipt_guard.adjudicate(
+            scope=str(payload.get("scope", "ALL")),
+            expected_bps=payload.get("expected_bps"),
+            alpha=payload.get("alpha"),
+            min_samples=payload.get("min_samples"),
+            mode=str(payload.get("mode", "auto")),
+        )
+
+        state = self.registry.get_state()
+        breaker_out = self.receipt_guard.apply_to_breaker(
+            verdict,
+            registry=self.registry,
+            auto_trip=bool(payload.get("auto_trip", False)),
+            expected_version=state.version,
+            observed_claim_rate=payload.get("observed_claim_rate"),
+            observed_crush_rate=float(payload.get("observed_crush_rate", 0.0)),
+            claim_z_score=float(payload.get("claim_z_score", 0.0)),
+        )
+
+        return {
+            "version": state.version,
+            "config_hash": state.config_hash,
+            "breaker_state": self.breaker_gate.state,
+            "ingest": ingest_out,
+            "chain": chain_out,
+            "verdict": verdict.to_dict(),
+            "breaker_action": breaker_out,
+            "admission": self.receipt_guard.admission_snapshot(),
         }
 
 

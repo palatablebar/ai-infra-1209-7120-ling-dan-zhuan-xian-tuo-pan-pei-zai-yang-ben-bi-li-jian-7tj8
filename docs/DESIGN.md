@@ -17,6 +17,7 @@
 | `freight_uplift_eval` | 装载率提升评估、置信区间计算与空样本桶/零理赔桶安全判别 | `POST /api/eval/uplift` / `CLI eval` | `src/pallet_load_ab/freight_uplift_eval/service.py` | `tests/test_freight_uplift_eval.py` |
 | `pallet_exp_registry` | 基于 SQLite WAL 乐观锁发布/熔断/回切版本并广播失效下游缓存 | `POST /api/exp/publish` / `POST /api/exp/rollback` | `src/pallet_load_ab/pallet_exp_registry/service.py` | `tests/test_pallet_exp_registry.py` |
 | `ltl_ab_ledger` | SHA-256 哈希链分流与熔断台账、绑定配置缓存与原子 JSON 导出 | `GET /api/ledger/chain` | `src/pallet_load_ab/ltl_ab_ledger/service.py` | `tests/test_ltl_ab_ledger.py` |
+| `claim_receipt_guard` | 专线理赔回执 exactly-once 入账、哈希链凭证化 SRM 失衡判定、自适应验账姿态、篡改精确隔离与熔断门控、十倍台账规模控制 | `POST /api/ab/receipts` / `CLI receipts` / `receipt-demo` / `receipt-bench` | `src/pallet_load_ab/claim_receipt_guard/service.py` | `tests/test_claim_receipt_guard.py` |
 | `pallet_oos_probe` | 离线校验分流批不变性、OOD 拒判率与空桶/零理赔桶安全评估 | `CLI eval --mode probe` | `src/pallet_load_ab/pallet_oos_probe/service.py` | `tests/test_pallet_oos_probe.py` |
 
 ## 3. 关键边界条件与防错设计
@@ -30,11 +31,18 @@
 | 极端风险 Logits 与域外请求 | 指数上溢产生 `NaN/Inf` 或对异常货重高置信放行 | 极值平移 LogSumExp/Softmax 配合温度校准、自由能阈值及物理包线双重拒识 | `src/pallet_load_ab/damage_breaker_gate/service.py` | `tests/test_damage_breaker_gate.py` |
 | 空样本桶与零理赔桶评估 | 空桶均值/方差或零控制均值计算引发 `ZeroDivisionError` | 显式划分 `EMPTY_BUCKET`、`ZERO_CLAIM_BUCKET` 与 `ACTIVE_BUCKET` 三态语义 | `src/pallet_load_ab/freight_uplift_eval/service.py` | `tests/test_freight_uplift_eval.py` |
 | 并发版本写入与陈旧缓存复用 | 旧版本号覆盖生效配置，或下游仍读取过时配置缓存 | `BEGIN IMMEDIATE` 校验期望版本号并更新 `config_hash` 广播失效三下游缓存 | `src/pallet_load_ab/pallet_exp_registry/service.py` | `tests/test_pallet_exp_registry.py` |
+| 回执并发重传与重启补送 | 同一笔理赔被重复计数，失衡统计被放大 | `claim_id UNIQUE` 索引 + 服务 `RLock` 串行链头事务 + 持久化链元数据/桶统计；重复返回原凭证，重启无需重放即恢复计数 | `src/pallet_load_ab/claim_receipt_guard/store.py`、`service.py` | `tests/test_claim_receipt_guard.py::TestExactlyOnceIngestion` |
+| 首条回执的时效与验账成本矛盾 | 逐笔全量验账拖慢配载；延迟验账使待复核范围膨胀 | 入账即 O(1) 链式摘要与增量统计并参与裁决；策略按 pending 数/年龄在 `CONFIRMED` 内联核验、`PROVISIONAL` 暂发、`SUSPENDED` 暂停采信间自适应切换，批量验账追平后晋升 | `src/pallet_load_ab/claim_receipt_guard/contracts.py` (`VerificationPolicy`) | `tests/test_claim_receipt_guard.py::TestAdaptiveVerificationPolicy` |
+| 台账被篡改后污染熔断 | 被改动账目支撑的失衡裁决误触发熔断 | 流式全链核验枚举全部失配序列；按裁决精确 `evidence_seq_ids` 交集传播 `TAINTED`；污染裁决在熔断对接处直接 `NO_TRIP`，不触碰断路器/版本；不相交作用域不受影响 | `src/pallet_load_ab/claim_receipt_guard/service.py` | `tests/test_claim_receipt_guard.py::TestTamperContainment` |
+| 台账十倍增长的尾延迟/内存 | 全量加载或 `COUNT(PENDING)` 线性扫描使 p99 与 RSS 超翻倍 | 热路径仅走唯一索引点查与计数器元数据；链扫描 `fetchmany` 流式；内存只持有定长桶聚合与批窗口；子进程基准校验 10x 台账同负载 p99/RSS 比率 ≤ 2 | `src/pallet_load_ab/claim_receipt_guard/{store,scale_bench}.py` | `tests/test_claim_receipt_guard.py::TestScaleInvariant` |
 
 ## 4. 核心一致性与工程不变式
 
 - **版本单调与传播一致性**：配置版本在 SQLite WAL 事务内严格递增，发布、熔断与回切均生成新 `config_hash` 并同步清理 `stack_ortho_matrix`、`damage_breaker_gate`、`ltl_ab_ledger` 的绑定缓存。
 - **幂等与确定性重放**：相同 `unit_key`、`layer_salt` 与 `config_hash` 在单条和任意长度乱序批次下始终输出完全一致的实验分流方案；哈希链台账按顺序校验前后摘要，确保审计记录不可篡改。
+- **理赔回执 exactly-once 与凭证化裁决**：同一 `claim_id` 在并发重传与进程重启补送下只计一份；首条有效回执先入账、后参与判定，裁决必须携带可独立核验的链锚点与统计指纹。
+- **篡改隔离优先于熔断动作**：链核验发现的篡改序列按裁决证据精确传播污染；任何 `TAINTED` / `SUSPENDED` / 未授权 `PROVISIONAL` 裁决都不得触发断路器或版本隔离，干净作用域的裁决不受牵连。
+- **规模线性可控**：回执摄入热路径不随台账规模做全表扫描或全量驻留；十倍台账、相同负载下 p99 尾延迟与峰值内存至多翻倍（基准自动化校验）。
 
 ## 5. 当前范围与运行边界
 

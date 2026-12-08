@@ -80,7 +80,7 @@ class TestEndToEndPalletLoadAB(unittest.TestCase):
 
                 st, routes = _http_request(f"{base}/routes")
                 self.assertEqual(st, 200)
-                self.assertEqual(len(routes["routes"]), 10)
+                self.assertEqual(len(routes["routes"]), 15)
 
                 # Assign requests
                 req_doc = json.loads((ROOT_DIR / "sample_data" / "pallet_ab_requests.json").read_text(encoding="utf-8"))

@@ -36,6 +36,11 @@ ROUTE_MANIFEST: list[dict[str, str]] = [
     {"method": "POST", "path": "/api/exp/rollback", "summary": "Rollback experiment config version"},
     {"method": "POST", "path": "/api/eval/uplift", "summary": "Evaluate bucket uplift & empty/zero-claim guardrails"},
     {"method": "GET", "path": "/api/ledger/chain", "summary": "Fetch SHA-256 hash-chained audit ledger"},
+    {"method": "POST", "path": "/api/ab/receipts/ingest", "summary": "Exactly-once ingest dedicated-line claim receipts"},
+    {"method": "POST", "path": "/api/ab/receipts/adjudicate", "summary": "Adjudicate evidence-backed receipt imbalance verdict"},
+    {"method": "POST", "path": "/api/ab/receipts", "summary": "Receipt ingest, verification, verdict and breaker gating"},
+    {"method": "GET", "path": "/api/ledger/receipt-chain", "summary": "Fetch hash-chained claim receipt ledger and snapshot"},
+    {"method": "POST", "path": "/api/ledger/receipt-verify", "summary": "Verify receipt hash chain and propagate tamper taint"},
 ]
 
 
@@ -100,6 +105,17 @@ def make_handler(coordinator: PalletLoadABCoordinator) -> type[BaseHTTPRequestHa
             if path == "/api/ledger/chain":
                 self._send_json(HTTPStatus.OK, coordinator.get_ledger_chain())
                 return
+            if path == "/api/ledger/receipt-chain":
+                parsed = urlparse(self.path)
+                limit = None
+                if parsed.query:
+                    from urllib.parse import parse_qs
+
+                    qs = parse_qs(parsed.query)
+                    if "limit" in qs and qs["limit"][0].isdigit():
+                        limit = int(qs["limit"][0])
+                self._send_json(HTTPStatus.OK, coordinator.get_receipt_chain(limit=limit))
+                return
             self._send_json(
                 HTTPStatus.NOT_FOUND,
                 {"error": f"route not found: {path}", "code": "NOT_FOUND"},
@@ -126,6 +142,18 @@ def make_handler(coordinator: PalletLoadABCoordinator) -> type[BaseHTTPRequestHa
                     return
                 if path == "/api/eval/uplift":
                     self._send_json(HTTPStatus.OK, coordinator.evaluate_uplift(body))
+                    return
+                if path == "/api/ab/receipts/ingest":
+                    self._send_json(HTTPStatus.OK, coordinator.ingest_claim_receipts(body))
+                    return
+                if path == "/api/ab/receipts/adjudicate":
+                    self._send_json(HTTPStatus.OK, coordinator.adjudicate_claim_receipts(body))
+                    return
+                if path == "/api/ab/receipts":
+                    self._send_json(HTTPStatus.OK, coordinator.evaluate_receipt_guardrail(body))
+                    return
+                if path == "/api/ledger/receipt-verify":
+                    self._send_json(HTTPStatus.OK, coordinator.verify_receipt_chain())
                     return
                 self._send_json(
                     HTTPStatus.NOT_FOUND,

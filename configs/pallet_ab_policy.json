@@ -12,6 +12,16 @@
   "max_load_ratio_envelope": 1.05,
   "max_volume_ratio_envelope": 1.02,
   "min_crush_margin_ratio": 0.85,
+  "receipt_guard": {
+    "alpha": 0.001,
+    "min_samples": 30,
+    "sync_confirm_limit": 2000,
+    "provisional_limit": 20000,
+    "max_pending_age_seconds": 300,
+    "verify_batch_size": 256,
+    "trip_on_srm": true,
+    "provisional_trip_allowed": false
+  },
   "vehicle_specs": {
     "9.6m_box": {
       "inner_length_cm": 960,
